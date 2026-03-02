@@ -34,6 +34,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'voucher.download',
             'report.view',
             'report.export',
+            'request.reimburse',
         ];
 
         foreach ($permissions as $permission) {
@@ -51,6 +52,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'request.submit',
             'request.view_own',
             'voucher.download',
+            'request.reimburse',
         ]);
 
         $owner = Role::findOrCreate('Owner', 'web');

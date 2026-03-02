@@ -35,7 +35,7 @@ export default function RequestsPage() {
 
     const fetchRequests = async () => {
         try {
-            const params: any = { page, per_page: 15 };
+            const params: any = { page, per_page: 15, type: 'request' };
             if (statusFilter) params.status = statusFilter;
             if (search) params.search = search;
 
@@ -104,6 +104,7 @@ export default function RequestsPage() {
                         <option value="approved">Approved</option>
                         <option value="rejected">Rejected</option>
                         <option value="paid">Paid</option>
+                        <option value="reimbursed">Reimbursed</option>
                     </select>
                 </div>
             </div>

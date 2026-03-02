@@ -5,12 +5,13 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-    LayoutDashboard, FileText, Wallet, BarChart3, LogOut, Menu, X, ChevronDown, User
+    LayoutDashboard, FileText, Wallet, BarChart3, LogOut, Menu, X, ChevronDown, User, Receipt
 } from 'lucide-react';
 
 const navItems = [
     { href: '/', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard.analytics' },
     { href: '/requests', label: 'Pengajuan', icon: FileText, permission: null },
+    { href: '/reimbursement', label: 'Reimbursement', icon: Receipt, permission: null },
     { href: '/wallet', label: 'Saldo Kas Kecil', icon: Wallet, permission: 'wallet.view' },
     { href: '/reports', label: 'Laporan', icon: BarChart3, permission: 'report.view' },
 ];

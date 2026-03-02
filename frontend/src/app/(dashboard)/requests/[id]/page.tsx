@@ -6,7 +6,7 @@ import { useAuth } from '@/lib/auth';
 import api from '@/lib/api';
 import { formatRupiah, formatDate, formatDateTime, getStatusColor, getStatusLabel } from '@/lib/utils';
 import SignaturePad from 'signature_pad';
-import { ArrowLeft, Download, Check, XCircle, CreditCard } from 'lucide-react';
+import { ArrowLeft, Download, Check, XCircle, CreditCard, Receipt, Pencil, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 
 export default function RequestDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -26,6 +26,9 @@ export default function RequestDetailPage({ params }: { params: Promise<{ id: st
     const paymentFileRef = useRef<HTMLInputElement>(null);
     const [paymentMethod, setPaymentMethod] = useState('');
     const [paymentReference, setPaymentReference] = useState('');
+    const [showReimburseModal, setShowReimburseModal] = useState(false);
+    const [reimbursementNotes, setReimbursementNotes] = useState('');
+    const reimburseFilesRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
         fetchRequest();
@@ -137,6 +140,37 @@ export default function RequestDetailPage({ params }: { params: Promise<{ id: st
         }
     };
 
+    const handleReimburse = async () => {
+        const files = reimburseFilesRef.current?.files;
+        if (!files || files.length === 0) {
+            setError('Upload minimal 1 bukti pengeluaran.');
+            return;
+        }
+        if (!reimbursementNotes.trim()) {
+            setError('Catatan reimbursement wajib diisi.');
+            return;
+        }
+        setActionLoading(true);
+        setError('');
+        try {
+            const formData = new FormData();
+            formData.append('reimbursement_notes', reimbursementNotes);
+            Array.from(files).forEach((file) => {
+                formData.append('reimbursement_proofs[]', file);
+            });
+            await api.post(`/petty-cash/requests/${id}/reimburse`, formData, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+            });
+            fetchRequest();
+            setShowReimburseModal(false);
+            setReimbursementNotes('');
+        } catch (err: any) {
+            setError(err.response?.data?.message || 'Gagal submit reimbursement.');
+        } finally {
+            setActionLoading(false);
+        }
+    };
+
     if (loading) {
         return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" /></div>;
     }
@@ -145,20 +179,24 @@ export default function RequestDetailPage({ params }: { params: Promise<{ id: st
         return <div className="text-center text-slate-500 py-20">Request tidak ditemukan.</div>;
     }
 
+    const isReimbursement = request.type === 'reimbursement';
+    const canEdit = request.status === 'draft' && user?.id === request.requester_id;
+    const canDelete = request.status === 'draft' && user?.id === request.requester_id;
     const canApprove = request.status === 'submitted' && hasRole('Owner') && user?.id !== request.requester_id;
     const canReject = request.status === 'submitted' && hasRole('Owner') && user?.id !== request.requester_id;
     const canPay = request.status === 'approved' && (hasRole('Accountant') || hasRole('Admin'));
-    const canDownloadVoucher = ['approved', 'paid'].includes(request.status);
+    const canReimburse = request.status === 'paid' && user?.id === request.requester_id;
+    const canDownloadVoucher = ['approved', 'paid', 'reimbursed'].includes(request.status);
 
     return (
         <div className="max-w-3xl mx-auto space-y-6">
             <div className="flex items-center gap-3">
-                <Link href="/requests" className="p-2 rounded-lg hover:bg-slate-100 transition">
+                <Link href={isReimbursement ? '/reimbursement' : '/requests'} className="p-2 rounded-lg hover:bg-slate-100 transition">
                     <ArrowLeft size={20} className="text-slate-600" />
                 </Link>
                 <div className="flex-1">
                     <h2 className="text-xl font-bold text-slate-800">{request.pc_no}</h2>
-                    <p className="text-sm text-slate-500">Detail Pengajuan Kas Kecil</p>
+                    <p className="text-sm text-slate-500">Detail {isReimbursement ? 'Reimbursement' : 'Pengajuan Kas Kecil'}</p>
                 </div>
                 <span className={`inline-flex px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(request.status)}`}>
                     {getStatusLabel(request.status)}
@@ -215,7 +253,7 @@ export default function RequestDetailPage({ params }: { params: Promise<{ id: st
                 )}
 
                 {/* Payment info */}
-                {request.status === 'paid' && (
+                {['paid', 'reimbursed'].includes(request.status) && (
                     <div className="px-5 py-3 border-b border-slate-100 bg-blue-50">
                         <p className="text-xs text-blue-600 font-medium mb-1">Info Pembayaran</p>
                         <p className="text-sm text-slate-800">Dibayar oleh: {request.payer?.name || '-'}</p>
@@ -230,6 +268,29 @@ export default function RequestDetailPage({ params }: { params: Promise<{ id: st
                         )}
                     </div>
                 )}
+
+                {/* Reimbursement info — show receipts for any reimbursement type */}
+                {(isReimbursement || request.reimbursement_proofs?.length > 0) && (
+                    <div className="px-5 py-3 border-b border-slate-100 bg-purple-50">
+                        <p className="text-xs text-purple-600 font-medium mb-1">📝 {isReimbursement ? 'Bukti Reimbursement' : 'Reimbursement'}</p>
+                        {request.reimbursement_notes && (
+                            <p className="text-sm text-slate-800 whitespace-pre-wrap mb-1">{request.reimbursement_notes}</p>
+                        )}
+                        {request.reimbursed_at && (
+                            <p className="text-xs text-purple-400 mt-1">{formatDateTime(request.reimbursed_at)}</p>
+                        )}
+                        {request.reimbursement_proofs?.length > 0 && (
+                            <div className="mt-2 space-y-2">
+                                <p className="text-xs text-purple-600 font-medium">📎 Bukti Pengeluaran ({request.reimbursement_proofs.length} file)</p>
+                                <div className="flex flex-wrap gap-2">
+                                    {request.reimbursement_proofs.map((proof: any, i: number) => (
+                                        <img key={proof.id || i} src={proof.url} alt={proof.name} className="max-h-32 border rounded shadow-sm" />
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
 
             {/* Action Buttons */}
@@ -238,6 +299,16 @@ export default function RequestDetailPage({ params }: { params: Promise<{ id: st
             )}
 
             <div className="flex flex-wrap gap-3">
+                {canEdit && (
+                    <Link href={`/requests/${id}/edit`} className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm font-medium transition shadow-sm">
+                        <Pencil size={16} /> Edit Draft
+                    </Link>
+                )}
+                {canDelete && (
+                    <button onClick={async () => { if (confirm('Hapus draft ini?')) { await api.delete(`/petty-cash/requests/${id}`); router.push(isReimbursement ? '/reimbursement' : '/requests'); } }} className="flex items-center gap-2 px-4 py-2.5 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg text-sm font-medium transition">
+                        <Trash2 size={16} /> Hapus Draft
+                    </button>
+                )}
                 {canApprove && (
                     <button onClick={() => setShowApproveModal(true)} className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium transition shadow-sm">
                         <Check size={16} /> Approve
@@ -251,6 +322,11 @@ export default function RequestDetailPage({ params }: { params: Promise<{ id: st
                 {canPay && (
                     <button onClick={() => setShowPayModal(true)} className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition shadow-sm">
                         <CreditCard size={16} /> Bayar
+                    </button>
+                )}
+                {canReimburse && (
+                    <button onClick={() => setShowReimburseModal(true)} className="flex items-center gap-2 px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium transition shadow-sm">
+                        <Receipt size={16} /> Reimbursement
                     </button>
                 )}
                 {canDownloadVoucher && (
@@ -331,6 +407,36 @@ export default function RequestDetailPage({ params }: { params: Promise<{ id: st
                             <button onClick={() => setShowPayModal(false)} className="flex-1 px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-sm font-medium text-slate-600 transition">Batal</button>
                             <button onClick={handlePay} disabled={actionLoading} className="flex-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition disabled:opacity-50">
                                 {actionLoading ? 'Memproses...' : 'Bayar'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Reimburse Modal */}
+            {showReimburseModal && (
+                <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
+                        <h3 className="text-lg font-semibold text-slate-800">Submit Reimbursement</h3>
+                        <p className="text-sm text-slate-600">Upload bukti pengeluaran dan catatan untuk <span className="font-semibold text-purple-600">{request.pc_no}</span></p>
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Catatan / Keterangan *</label>
+                            <textarea
+                                value={reimbursementNotes}
+                                onChange={(e) => setReimbursementNotes(e.target.value)}
+                                rows={3}
+                                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/30 resize-none"
+                                placeholder="Jelaskan detail pengeluaran..."
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Bukti Pengeluaran * (maks 5 file)</label>
+                            <input ref={reimburseFilesRef} type="file" accept="image/*,.pdf" multiple className="w-full text-sm border border-slate-200 rounded-lg p-2" />
+                        </div>
+                        <div className="flex gap-3 pt-2">
+                            <button onClick={() => setShowReimburseModal(false)} className="flex-1 px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-sm font-medium text-slate-600 transition">Batal</button>
+                            <button onClick={handleReimburse} disabled={actionLoading} className="flex-1 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium transition disabled:opacity-50">
+                                {actionLoading ? 'Memproses...' : 'Submit'}
                             </button>
                         </div>
                     </div>

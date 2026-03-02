@@ -37,6 +37,7 @@ Route::middleware('auth:sanctum')->group(function () {
                 ->middleware('permission:request.create_draft');
             Route::get('/requests/{pettyCashRequest}', [PettyCashRequestController::class , 'show']);
             Route::put('/requests/{pettyCashRequest}', [PettyCashRequestController::class , 'update']);
+            Route::delete('/requests/{pettyCashRequest}', [PettyCashRequestController::class , 'destroy']);
             Route::post('/requests/{pettyCashRequest}/submit', [PettyCashRequestController::class , 'submit']);
             Route::post('/requests/{pettyCashRequest}/approve', [PettyCashRequestController::class , 'approve'])
                 ->middleware('permission:request.approve');
@@ -45,6 +46,8 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('/requests/{pettyCashRequest}/pay', [PettyCashRequestController::class , 'pay'])
                 ->middleware('permission:request.pay');
             Route::get('/requests/{pettyCashRequest}/voucher', [PettyCashRequestController::class , 'voucher']);
+            Route::post('/requests/{pettyCashRequest}/reimburse', [PettyCashRequestController::class , 'reimburse'])
+                ->middleware('permission:request.reimburse');
         }
         );
 
@@ -55,4 +58,5 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/reports/monthly/export/pdf', [ReportController::class , 'exportPdf'])
             ->middleware('permission:report.export');
         Route::get('/reports/monthly/export/excel', [ReportController::class , 'exportExcel'])
-            ->middleware('permission:report.export');    });
+            ->middleware('permission:report.export');
+    });

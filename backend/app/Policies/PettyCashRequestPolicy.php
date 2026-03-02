@@ -63,4 +63,10 @@ class PettyCashRequestPolicy
 
         return $user->id === $request->requester_id;
     }
+
+    public function reimburse(User $user, PettyCashRequest $request): bool
+    {
+        // Only the requester can submit reimbursement proof, and only when paid
+        return $user->id === $request->requester_id && $request->status === 'paid';
+    }
 }
